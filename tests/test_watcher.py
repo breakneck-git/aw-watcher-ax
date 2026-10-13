@@ -700,3 +700,38 @@ def test_acquire_returns_none_when_holder_will_not_die(
         assert holder.poll() is None  # not actually killed (os.kill was a no-op)
     finally:
         holder.kill()
+
+
+def test_poll_once_warns_once_after_consecutive_misses_and_resets_on_success(
+    monkeypatch: pytest.MonkeyPatch,
+    cfg: Config,
+    requests_mock: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A monitored app that stays focused but yields no context (e.g. the UI
+    # changed under the extractor) must not stay silent at DEBUG forever.
+    monkeypatch.setattr(watcher, "_miss_streak", {})
+    monkeypatch.setattr(watcher, "get_focused_app", lambda: (1, "com.anthropic.claudefordesktop"))
+    ctx: list[str | None] = [None]
+    monkeypatch.setattr(watcher, "extract_context", lambda app_cfg, pid: ctx[0])
+    apps = {a.bundle_id: a for a in cfg.apps}
+
+    def warnings() -> list[str]:
+        return [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+
+    caplog.set_level("DEBUG", logger="aw_watcher_ax.watcher")
+    for _ in range(watcher._MISS_WARN_AFTER - 1):
+        watcher._poll_once(cfg, "b", apps)
+    assert warnings() == []
+
+    for _ in range(3):  # threshold reached, then more misses: still one warning
+        watcher._poll_once(cfg, "b", apps)
+    assert len(warnings()) == 1
+    assert "Claude" in warnings()[0]
+
+    ctx[0] = "Back"  # success resets the streak...
+    watcher._poll_once(cfg, "b", apps)
+    ctx[0] = None
+    for _ in range(watcher._MISS_WARN_AFTER):  # ...so a new streak warns again
+        watcher._poll_once(cfg, "b", apps)
+    assert len(warnings()) == 2

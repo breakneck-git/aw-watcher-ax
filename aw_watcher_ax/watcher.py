@@ -21,6 +21,11 @@ log = logging.getLogger(__name__)
 _BUCKET_PREFIX = "aw-watcher-ax"
 _BUCKET_TYPE = "currentwindow"
 _PERMISSION_RETRY_SEC = 30
+# Consecutive polls of a focused, monitored app with no extracted context before
+# a WARNING. A UI change (e.g. a localized Claude header) otherwise leaves the
+# watcher silently recording nothing, logged only at DEBUG.
+_MISS_WARN_AFTER = 5
+_miss_streak: dict[str, int] = {}  # app name -> consecutive misses
 _HOSTNAME = socket.gethostname()  # constant for the process; the bucket id derives from it
 # Lock lives under Application Support, NOT Caches: macOS purges ~/Library/Caches
 # under disk pressure, and a lock file deleted out from under a live holder lets
@@ -277,7 +282,18 @@ def _poll_once(cfg: Config, bucket: str, apps_by_bundle: dict) -> None:
     ctx = extract_context(app_cfg, pid)
     if not ctx:
         log.debug("%s: no context extracted", app_cfg.name)
+        streak = _miss_streak.get(app_cfg.name, 0) + 1
+        _miss_streak[app_cfg.name] = streak
+        if streak == _MISS_WARN_AFTER:
+            log.warning(
+                "%s: no context extracted for %d polls in a row; the app's UI may "
+                "have changed under the extractor",
+                app_cfg.name,
+                streak,
+            )
         return
+    if _miss_streak.pop(app_cfg.name, 0) >= _MISS_WARN_AFTER:
+        log.info("%s: context extraction recovered", app_cfg.name)
     data = {"app": app_cfg.name, "context": ctx}
     try:
         _heartbeat(cfg.aw_base_url, bucket, data, pulsetime=cfg.pulsetime_sec)
