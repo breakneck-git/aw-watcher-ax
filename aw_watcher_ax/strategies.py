@@ -17,7 +17,9 @@ from .config import AppConfig
 
 _MAX_LEN = 200
 _SESSION_DESCS = ("Session actions", "Session options")  # Claude Code sessions
-_MORE_PREFIX = "More options for "  # regular Chat / Cowork header popup
+# Header popup "More options for <title>" (Chat / Cowork, and Claude Code
+# sessions since ~2.31). The UI is localized, so match every known language.
+_MORE_PREFIXES = ("More options for ", "Дополнительные параметры: ")
 _TITLE_UP_LEVELS = 4  # how far up from the anchor to look for the title's row
 _TITLE_DEPTH = 5  # how deep within a row to search for the title text
 
@@ -69,7 +71,15 @@ def _is_anchor(el: Any) -> bool:
     if ax_get(el, "AXRole") != "AXPopUpButton":
         return False
     desc = ax_get(el, "AXDescription") or ""
-    return desc in _SESSION_DESCS or desc.startswith(_MORE_PREFIX)
+    return desc in _SESSION_DESCS or _more_options_title(desc) is not None
+
+
+def _more_options_title(desc: str) -> str | None:
+    """Return the title embedded in a "More options for <title>" description."""
+    for prefix in _MORE_PREFIXES:
+        if desc.startswith(prefix):
+            return desc[len(prefix) :]
+    return None
 
 
 _SKIP_ROLES = ("AXPopUpButton", "AXCheckBox")  # menus and view-toggles, never the title
@@ -111,14 +121,15 @@ def _extract_claude(app_el: Any, app_name: str) -> str | None:
                 continue
             desc = ax_get(child, "AXDescription") or ""
             # Chat / Cowork: the title is embedded in "More options for <title>".
-            if desc.startswith(_MORE_PREFIX):
+            embedded = _more_options_title(desc)
+            if embedded is not None:
                 # Sidebar rows wrap this popup in an extra AXGroup so it lands at
                 # index 0; the active header's popup is a later sibling. The same
                 # "More options for X" text appears on both, so only index > 0
                 # distinguishes the active conversation from a sidebar entry.
                 if i == 0:
                     continue
-                title = _clean(desc[len(_MORE_PREFIX) :], app_name)
+                title = _clean(embedded, app_name)
                 if title:
                     return title
                 continue

@@ -592,3 +592,56 @@ def test_extract_context_flips_axmanualaccessibility_before_dispatch(
     strategies.extract_context(cfg, pid=0)
 
     assert calls == [(app, "AXManualAccessibility", True)]
+
+
+def test_claude_reads_title_via_russian_more_options_anchor() -> None:
+    # Russian UI (Claude Desktop 2.31226.1): the header popup is
+    # "Дополнительные параметры: <title>" — same structure, localized text.
+    # Live dump: anchor at index 2, followed by a project picker popup.
+    spacer = FakeElement({"AXRole": "AXGroup"})
+    title_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "Поездка в Лиссабон"})
+    more_popup = FakeElement(
+        {
+            "AXRole": "AXPopUpButton",
+            "AXDescription": "Дополнительные параметры: Поездка в Лиссабон",
+        }
+    )
+    project_popup = FakeElement({"AXRole": "AXPopUpButton", "AXTitle": "infra"})
+    header = FakeElement(
+        {"AXRole": "AXGroup"}, children=[spacer, title_btn, more_popup, project_popup]
+    )
+    win = FakeElement({}, children=[header])
+    app = FakeElement({"AXFocusedWindow": win}, children=[win])
+    _set_app(app)
+
+    cfg = AppConfig(bundle_id="com.anthropic.claudefordesktop", name="Claude", strategy="auto")
+    assert strategies.extract_context(cfg, pid=0) == "Поездка в Лиссабон"
+
+
+def test_claude_russian_sidebar_popups_skipped_by_anchor_idx_guard() -> None:
+    sidebar_popup = FakeElement(
+        {"AXRole": "AXPopUpButton", "AXDescription": "Дополнительные параметры: Другой чат"}
+    )
+    sidebar_entry = FakeElement(
+        {"AXRole": "AXGroup"},
+        children=[
+            FakeElement({"AXRole": "AXButton", "AXTitle": "Другой чат"}),
+            FakeElement({"AXRole": "AXGroup"}, children=[sidebar_popup]),
+        ],
+    )
+    header = FakeElement(
+        {"AXRole": "AXGroup"},
+        children=[
+            FakeElement({"AXRole": "AXGroup"}),
+            FakeElement(
+                {"AXRole": "AXPopUpButton", "AXDescription": "Дополнительные параметры: Активный"}
+            ),
+        ],
+    )
+    content = FakeElement({"AXRole": "AXGroup"}, children=[sidebar_entry, header])
+    win = FakeElement({}, children=[content])
+    app = FakeElement({"AXFocusedWindow": win}, children=[win])
+    _set_app(app)
+
+    cfg = AppConfig(bundle_id="com.anthropic.claudefordesktop", name="Claude", strategy="auto")
+    assert strategies.extract_context(cfg, pid=0) == "Активный"
