@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from aw_watcher_ax import watcher
+from aw_watcher_ax import ax_utils, watcher
 from aw_watcher_ax.config import AppConfig, Config
 
 
@@ -735,3 +735,60 @@ def test_poll_once_warns_once_after_consecutive_misses_and_resets_on_success(
     for _ in range(watcher._MISS_WARN_AFTER):  # ...so a new streak warns again
         watcher._poll_once(cfg, "b", apps)
     assert len(warnings()) == 2
+
+
+def test_daemon_frees_autoreleased_objects_after_each_poll(
+    monkeypatch: pytest.MonkeyPatch, cfg: Config, requests_mock: MagicMock
+) -> None:
+    # The AX calls behind a poll autorelease Cocoa objects. The daemon has no
+    # Cocoa event loop to drain them, so they used to pile up until exit
+    # (~200 KB per poll of Claude, 3 GB in two weeks).
+    objc = pytest.importorskip("objc")
+    from Foundation import NSObject
+
+    polled = []
+
+    def poll_leaves_autoreleased_object(app_cfg, pid):
+        obj = NSObject.alloc().init()
+        obj.retain().autorelease()
+        polled.append(objc.WeakRef(obj))
+        return "Chat"
+
+    class _StopError(Exception):
+        pass
+
+    alive_between_polls = []
+
+    def sleep(_sec):
+        alive_between_polls.append(sum(ref() is not None for ref in polled))
+        if len(polled) == 3:
+            raise _StopError
+
+    monkeypatch.setattr(watcher, "get_focused_app", lambda: (123, "com.anthropic.claudefordesktop"))
+    monkeypatch.setattr(watcher, "extract_context", poll_leaves_autoreleased_object)
+    monkeypatch.setattr(watcher.time, "sleep", sleep)
+
+    with pytest.raises(_StopError):
+        watcher.run(cfg)
+
+    assert alive_between_polls == [0, 0, 0]
+
+
+def test_permission_check_frees_autoreleased_objects(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Called on every poll and, while permission is missing, every 30s forever.
+    objc = pytest.importorskip("objc")
+    import ApplicationServices
+    from Foundation import NSObject
+
+    refs = []
+
+    def trusted(_options):
+        obj = NSObject.alloc().init()
+        obj.retain().autorelease()
+        refs.append(objc.WeakRef(obj))
+        return True
+
+    monkeypatch.setattr(ApplicationServices, "AXIsProcessTrustedWithOptions", trusted)
+
+    assert ax_utils.check_accessibility_permission(prompt=False) is True
+    assert refs[0]() is None

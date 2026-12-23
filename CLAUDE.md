@@ -48,11 +48,13 @@ The watcher is a single-threaded poll loop with a deliberately layered separatio
 
 `watcher.run()` returns `int`: `0` normal, `3` permission denied under `--once`. Daemon-mode bucket creation retries forever with exponential backoff capped at 60s; `--once` gives up after 3 attempts and re-raises `RequestException`, which `cli.main` catches and maps to exit code `4` with a one-line error. Smoke tests still fail fast — they just get a clean exit code instead of a traceback.
 
-### Two layered design rules
+### Three design rules
 
 **1. `ax_utils.py` lazily imports pyobjc.** Every function does its `from ApplicationServices import ...` inside the function body, raising `RuntimeError` if pyobjc isn't installed. This is what lets `strategies.py` and its full test suite run on Linux: tests in `test_strategies.py` monkey-patch `ax_get`, `ax_walk`, and `create_app_element` on the `strategies` module and feed it `FakeElement` trees, never touching real pyobjc. Preserve this property — don't import pyobjc at module top-level anywhere, and don't add pyobjc calls to `strategies.py` directly.
 
 **2. Heartbeats rely on AW's server-side merge, not client-side state.** `_heartbeat()` posts `duration: 0` events with a `pulsetime` query param. ActivityWatch merges successive events with identical `data` within `pulsetime` seconds into one long event. That's why `pulsetime_sec` must be `>= 2 * poll_interval_sec` (see `config.toml.example`) and why the watcher holds *no* "current event" state between iterations — every poll is a fresh, independent POST. Don't add client-side debouncing or change-detection; it would fight the server. (The one piece of cross-poll state, `_miss_streak`, is diagnostic only: it logs a WARNING once after `_MISS_WARN_AFTER` consecutive polls of a monitored app with no context and never affects what is sent.)
+
+**3. Every repeated AX/Cocoa call runs inside `ax_utils.autorelease_pool()`.** The daemon has no Cocoa event loop, so nothing drains the objects pyobjc and the AX API autorelease; without a pool they stay until exit (~200 KB per poll of Claude, 3 GB in two weeks). `run()` opens a pool around each `_poll_once`, and `check_accessibility_permission()` opens its own because `_wait_for_permission()` loops on it too. New code that loops over AX calls outside `_poll_once` needs its own pool. A pool does not help with `AXUIElementCopyAttributeValue`: PyObjC over-retains the strings it returns, so read attributes only through `ax_get()`, which uses `AXUIElementCopyMultipleAttributeValues`.
 
 ### Strategy dispatch
 

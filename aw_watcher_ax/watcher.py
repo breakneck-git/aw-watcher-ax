@@ -12,7 +12,7 @@ from typing import IO
 import requests
 from requests import HTTPError, RequestException
 
-from .ax_utils import check_accessibility_permission, get_focused_app
+from .ax_utils import autorelease_pool, check_accessibility_permission, get_focused_app
 from .config import Config
 from .strategies import extract_context
 
@@ -257,7 +257,8 @@ def run(cfg: Config, *, once: bool = False) -> int:
             if not _wait_for_permission(once):
                 return 3
         try:
-            _poll_once(cfg, bucket, apps_by_bundle)
+            with autorelease_pool():
+                _poll_once(cfg, bucket, apps_by_bundle)
         except Exception as e:
             if once:
                 # --once is a smoke test. Surface the failure (RequestException

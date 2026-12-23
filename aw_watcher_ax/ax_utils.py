@@ -7,9 +7,26 @@ RuntimeError.
 """
 
 from collections.abc import Iterator
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 
 _MACOS_ONLY = "aw-watcher-ax is macOS-only (pyobjc not available)"
+
+
+def autorelease_pool() -> AbstractContextManager[Any]:
+    """Return a context manager that frees Cocoa objects autoreleased inside it.
+
+    An app with a Cocoa event loop gets a fresh pool per event; a plain Python
+    loop gets none, so everything pyobjc and the AX API autorelease stays in
+    memory until the process exits. Any code that runs repeatedly for the life
+    of the daemon and touches this module must run inside a pool. Without
+    pyobjc there is nothing to free, so the pool is a no-op.
+    """
+    try:
+        import objc  # type: ignore[import-not-found]
+    except ImportError:
+        return nullcontext()
+    return objc.autorelease_pool()
 
 
 def check_accessibility_permission(*, prompt: bool) -> bool:
@@ -27,7 +44,8 @@ def check_accessibility_permission(*, prompt: bool) -> bool:
         )
     except ImportError as e:
         raise RuntimeError(_MACOS_ONLY) from e
-    return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}))
+    with autorelease_pool():
+        return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: prompt}))
 
 
 def get_focused_app() -> tuple[int, str] | None:
@@ -68,15 +86,27 @@ def create_app_element(pid: int) -> Any:
 
 
 def ax_get(elem: Any, attr: str) -> Any:
-    """Read an AX attribute from `elem`. Returns None on any error."""
+    """Read an AX attribute from `elem`. Returns None on any error.
+
+    Goes through the multiple-attribute call on purpose: PyObjC (checked on
+    12.1 and 13.1) never releases a string returned by the obvious
+    AXUIElementCopyAttributeValue, which leaks every title the walk reads.
+    """
     try:
         from ApplicationServices import (  # type: ignore[import-not-found]
-            AXUIElementCopyAttributeValue,
+            AXUIElementCopyMultipleAttributeValues,
+            AXValueGetType,
+            AXValueRef,
+            kAXValueAXErrorType,
         )
     except ImportError as e:
         raise RuntimeError(_MACOS_ONLY) from e
-    err, value = AXUIElementCopyAttributeValue(elem, attr, None)
+    err, values = AXUIElementCopyMultipleAttributeValues(elem, [attr], 0, None)
     if err != 0:
+        return None
+    value = values[0]
+    # A failure of one attribute comes back in its slot, as a boxed AXError.
+    if isinstance(value, AXValueRef) and AXValueGetType(value) == kAXValueAXErrorType:
         return None
     return value
 
