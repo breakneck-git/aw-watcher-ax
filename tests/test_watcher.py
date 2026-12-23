@@ -802,9 +802,7 @@ def test_captured_titles_are_logged_only_in_verbose_mode(
 ) -> None:
     # Titles are private and already live in ActivityWatch. The daemon runs at
     # INFO, so logging them there kept a second, ever-growing copy on disk.
-    monkeypatch.setattr(
-        watcher, "get_focused_app", lambda: (123, "com.anthropic.claudefordesktop")
-    )
+    monkeypatch.setattr(watcher, "get_focused_app", lambda: (123, "com.anthropic.claudefordesktop"))
     monkeypatch.setattr(watcher, "extract_context", lambda app_cfg, pid: "Secret\nplan")
 
     caplog.set_level("INFO")
