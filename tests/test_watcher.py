@@ -792,3 +792,25 @@ def test_permission_check_frees_autoreleased_objects(monkeypatch: pytest.MonkeyP
 
     assert ax_utils.check_accessibility_permission(prompt=False) is True
     assert refs[0]() is None
+
+
+def test_captured_titles_are_logged_only_in_verbose_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    cfg: Config,
+    requests_mock: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Titles are private and already live in ActivityWatch. The daemon runs at
+    # INFO, so logging them there kept a second, ever-growing copy on disk.
+    monkeypatch.setattr(
+        watcher, "get_focused_app", lambda: (123, "com.anthropic.claudefordesktop")
+    )
+    monkeypatch.setattr(watcher, "extract_context", lambda app_cfg, pid: "Secret\nplan")
+
+    caplog.set_level("INFO")
+    watcher.run(cfg, once=True)
+    assert "Secret" not in caplog.text
+
+    caplog.set_level("DEBUG")
+    watcher.run(cfg, once=True)
+    assert "Claude: 'Secret\\nplan'" in caplog.text  # one line, whatever the title holds

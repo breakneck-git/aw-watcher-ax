@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- Memory leak of about 200 KB per poll: Cocoa objects were never released, and PyObjC leaks strings read one attribute at a time.
+- Captured titles are no longer written to `watcher.log`; they appear only with `-v`. Earlier versions logged one per poll. To remove them, stop the watcher and delete `~/Library/Logs/aw-watcher-ax/watcher.log`.
+
 ## [0.3.0] - 2026-04-14
 
 ### Added

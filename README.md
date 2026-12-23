@@ -88,6 +88,8 @@ launchctl unload ~/Library/LaunchAgents/com.aw-watcher-ax.plist
 launchctl load   ~/Library/LaunchAgents/com.aw-watcher-ax.plist
 ```
 
+The log holds no captured titles unless you run with `-v`; they go only to your ActivityWatch server.
+
 For a one-shot smoke test (poll once, emit one heartbeat, exit):
 
 ```bash

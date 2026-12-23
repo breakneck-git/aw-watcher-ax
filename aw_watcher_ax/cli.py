@@ -15,13 +15,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--once",
         action="store_true",
-        help="Poll once, emit one heartbeat, print result, and exit.",
+        help="Poll once, emit one heartbeat, and exit. Add -v to see the captured title.",
     )
     parser.add_argument(
         "-v",
         "--verbose",
         action="store_true",
-        help="Enable DEBUG-level logging.",
+        help="Enable DEBUG-level logging, including captured titles.",
     )
     parser.add_argument(
         "--version",

@@ -309,4 +309,5 @@ def _poll_once(cfg: Config, bucket: str, apps_by_bundle: dict) -> None:
         log.warning("bucket %s missing (404); recreating", bucket)
         _ensure_bucket(cfg.aw_base_url, bucket)
         _heartbeat(cfg.aw_base_url, bucket, data, pulsetime=cfg.pulsetime_sec)
-    log.info("%s: %s", app_cfg.name, ctx)
+    # DEBUG, not INFO: titles are private, and the daemon's log is never rotated.
+    log.debug("%s: %r", app_cfg.name, ctx)
