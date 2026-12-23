@@ -4,9 +4,17 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-23
+
+Final release. The project is no longer maintained: Claude Desktop now shows the
+conversation name in its window title, which `aw-watcher-window` records. The
+README explains how to move off.
+
+### Added
+- A warning in the log when a monitored app gives no context for 5 polls in a row, and a message when it recovers.
 
 ### Fixed
+- Claude Desktop with a Russian interface: the conversation title was not found.
 - Memory leak of about 200 KB per poll: Cocoa objects were never released, and PyObjC leaks strings read one attribute at a time.
 - Captured titles are no longer written to `watcher.log`; they appear only with `-v`. Earlier versions logged one per poll. To remove them, stop the watcher and delete `~/Library/Logs/aw-watcher-ax/watcher.log`.
 

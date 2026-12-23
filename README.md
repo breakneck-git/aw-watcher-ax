@@ -1,8 +1,36 @@
 # aw-watcher-ax
 
+> [!IMPORTANT]
+> **This project is no longer maintained, and most people no longer need it.**
+> Claude Desktop now puts the conversation name in its window title (`Trip to Lisbon — Claude`; seen since December 2026), so ActivityWatch's own `aw-watcher-window` records it. See [Moving off aw-watcher-ax](#moving-off-aw-watcher-ax).
+
 [ActivityWatch](https://activitywatch.net/) watcher for macOS. Polls the focused app and uses the Accessibility API to capture the active *context* — the conversation title in Claude Desktop, the window title in your IDE — and emits it as a heartbeat to your local AW server.
 
 Built-in extractor for Claude Desktop. Other apps work via the default `auto` strategy, which falls back through `heading` → `window_title`.
+
+## Moving off aw-watcher-ax
+
+**What you keep.** `aw-watcher-window` ships with ActivityWatch and records the window title of every app. For Claude Desktop that now includes the conversation name. Names longer than about 80 characters are cut in the title; this watcher recorded up to 200. For IDEs, `window_title` was the same text all along.
+
+**Other apps.** Some apps still show only their own name in the window title. Work on them belongs in ActivityWatch itself: see [aw-watcher-window#159](https://github.com/ActivityWatch/aw-watcher-window/pull/159) (Claude, Joplin, ChatGPT) and [aw-watcher-window#170](https://github.com/ActivityWatch/aw-watcher-window/pull/170) (WhatsApp). Testing them on a real Mac would help.
+
+**Before you remove it,** open a few Claude conversations and check in the ActivityWatch timeline that the window row shows their names. If it shows only `Claude`, update Claude Desktop.
+
+**Remove it:**
+
+```bash
+launchctl unload ~/Library/LaunchAgents/com.aw-watcher-ax.plist
+rm ~/Library/LaunchAgents/com.aw-watcher-ax.plist
+rm -r ~/Applications/aw-watcher-ax.app
+rm -r ~/Library/Logs/aw-watcher-ax
+rm -r ~/.config/aw-watcher-ax
+rm -r ~/Library/Application\ Support/aw-watcher-ax
+tccutil reset Accessibility com.aw-watcher-ax
+```
+
+Then delete the folder you cloned. If you ran `scripts/create-signing-cert.sh`, also delete `aw-watcher-ax Code Signing` in Keychain Access.
+
+Recorded history stays in ActivityWatch, in the `aw-watcher-ax_<hostname>` bucket. Keep it if you want the conversation names from before the switch.
 
 ## Install
 

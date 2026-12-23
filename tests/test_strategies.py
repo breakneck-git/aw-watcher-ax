@@ -170,7 +170,7 @@ def test_heading_skips_when_matches_app_name() -> None:
 
 
 def test_auto_for_claude_uses_claude_builtin() -> None:
-    title_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "rpi2b"})
+    title_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "garden-plan"})
     session_popup = FakeElement({"AXRole": "AXPopUpButton", "AXDescription": "Session options"})
     toolbar = FakeElement({"AXRole": "AXGroup"}, children=[title_btn, session_popup])
     win = FakeElement({}, children=[toolbar])
@@ -182,7 +182,7 @@ def test_auto_for_claude_uses_claude_builtin() -> None:
         name="Claude",
         strategy="auto",
     )
-    assert strategies.extract_context(cfg, pid=0) == "rpi2b"
+    assert strategies.extract_context(cfg, pid=0) == "garden-plan"
 
 
 def test_auto_falls_through_heading_then_window_title() -> None:
@@ -239,7 +239,7 @@ def test_claude_returns_none_without_anchor() -> None:
 def test_claude_reads_title_from_prev_sibling_button_old_anchor() -> None:
     # Back-compat: older Claude layout where the title lives directly on an
     # AXButton immediately before a "Session options" popup anchor.
-    user_menu = FakeElement({"AXRole": "AXPopUpButton", "AXDescription": "Kirill, Settings"})
+    user_menu = FakeElement({"AXRole": "AXPopUpButton", "AXDescription": "Alex, Settings"})
     title_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "project chat"})
     session_popup = FakeElement({"AXRole": "AXPopUpButton", "AXDescription": "Session options"})
     preview = FakeElement({"AXRole": "AXButton", "AXTitle": "Preview"})
@@ -260,12 +260,12 @@ def test_claude_reads_title_from_prev_sibling_button_old_anchor() -> None:
 
 def test_claude_reads_title_from_group_sibling_new_structure() -> None:
     # Claude 1.2581+: header children are
-    #   [AXPopUpButton 'Local', AXButton 'breakneck',
+    #   [AXPopUpButton 'Local', AXButton 'alex',
     #    AXGroup → AXStaticText chat-title, AXPopUpButton 'Session actions'].
     # The user-profile AXButton must not be picked up — title comes from the
     # AXGroup immediately before the anchor.
     local_popup = FakeElement({"AXRole": "AXPopUpButton", "AXDescription": "Local"})
-    user_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "breakneck"})
+    user_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "alex"})
     title_text = FakeElement(
         {"AXRole": "AXStaticText", "AXValue": "Add pagination support for Notion API queries"}
     )
@@ -405,17 +405,15 @@ def test_claude_reads_title_via_more_options_anchor() -> None:
     # Regular Chat / Cowork mode: the header popup anchor says
     # "More options for <title>" instead of "Session actions".
     spacer = FakeElement({"AXRole": "AXGroup"})
-    title_text = FakeElement(
-        {"AXRole": "AXStaticText", "AXValue": "Топ репозиториев для скиллов ИИ агентов"}
-    )
+    title_text = FakeElement({"AXRole": "AXStaticText", "AXValue": "Рецепты на праздничный стол"})
     title_btn = FakeElement(
-        {"AXRole": "AXButton", "AXTitle": "Топ репозиториев для скиллов ИИ агентов"},
+        {"AXRole": "AXButton", "AXTitle": "Рецепты на праздничный стол"},
         children=[FakeElement({"AXRole": "AXGroup"}, children=[title_text])],
     )
     more_popup = FakeElement(
         {
             "AXRole": "AXPopUpButton",
-            "AXDescription": "More options for Топ репозиториев для скиллов ИИ агентов",
+            "AXDescription": "More options for Рецепты на праздничный стол",
         }
     )
     header = FakeElement({"AXRole": "AXGroup"}, children=[spacer, title_btn, more_popup])
@@ -428,7 +426,7 @@ def test_claude_reads_title_via_more_options_anchor() -> None:
         name="Claude",
         strategy="auto",
     )
-    assert strategies.extract_context(cfg, pid=0) == "Топ репозиториев для скиллов ИИ агентов"
+    assert strategies.extract_context(cfg, pid=0) == "Рецепты на праздничный стол"
 
 
 def test_claude_sidebar_popups_skipped_by_anchor_idx_guard() -> None:
@@ -470,7 +468,7 @@ def test_claude_reads_title_from_separate_group_with_view_toggle_checkboxes() ->
     # checkbox's integer 0 must never leak out as the context, and the title in
     # the neighbouring group must be found.
     title_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "dashboard"})
-    profile = FakeElement({"AXRole": "AXPopUpButton", "AXTitle": "breakneck"})
+    profile = FakeElement({"AXRole": "AXPopUpButton", "AXTitle": "alex"})
     group_a = FakeElement({"AXRole": "AXGroup"}, children=[title_btn, profile])
     checkboxes = [
         FakeElement({"AXRole": "AXCheckBox", "AXValue": 0, "AXDescription": d})
@@ -497,7 +495,7 @@ def test_claude_session_anchor_as_first_child_still_finds_title() -> None:
     # (only) child of its actions group. The index-0 skip (which exists only to
     # drop sidebar "More options" popups) must not suppress this header anchor.
     title_btn = FakeElement({"AXRole": "AXButton", "AXTitle": "dashboard"})
-    profile = FakeElement({"AXRole": "AXPopUpButton", "AXTitle": "breakneck"})
+    profile = FakeElement({"AXRole": "AXPopUpButton", "AXTitle": "alex"})
     group_a = FakeElement({"AXRole": "AXGroup"}, children=[title_btn, profile])
     anchor = FakeElement({"AXRole": "AXPopUpButton", "AXDescription": "Session actions"})
     group_b = FakeElement({"AXRole": "AXGroup"}, children=[anchor])  # anchor at index 0
